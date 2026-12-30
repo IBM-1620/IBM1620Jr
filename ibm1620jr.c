@@ -2,15 +2,16 @@
 //
 //  ibm1620jr.c - main program
 //
-//  IBM 1620 Jr Project, Computer History Museum, 2017-2026
+//  IBM 1620 Jr Project, Computer History Museum, 2017-2027
 //
 //  To recreate the experience (visual, auditory, tactile, visceral) of running historic software on a 1960s-era
 //  computer.
 //
-//    Dave Babcock  - project lead, software, website
+//    Dave Babcock  - project lead, simulator, firmware, software, website
 //   David Brock    - CHM sponsor
 //   Steve Casner   - hardware, software
 //     Joe Fredrick - hardware, firmware
+//    Paul Kimpel   - simulator, website
 //     Len Shustek  - CHM advisor
 //     Dag Spicer   - CHM advisor
 //   David Wise     - IBM 1620 expert
@@ -19,6 +20,7 @@
 //      1.0     06/09/2025     Initial version.
 //      1.1     11/17/2026     Added floating point instructions.
 //      1.2     11/19/2026     Added timing options.
+//      1.3                    Added Model 2 support.
 //
 //======================================================================================================================
 
@@ -68,11 +70,11 @@ int main(int argc, char *argv[])
     (void)signal(SIGUSR2, InterruptHandler);
 
     simulationRunning = TRUE;
-    StartIO();
-    StartFrontPanel();
     LoadMemory(cmemCount, cmemFiles);
-    SetTabs();
     StartSimulator();
+    StartFrontPanel();
+    StartIO();
+    SetTabs();
 
     pause();
 
@@ -181,12 +183,16 @@ static void ParseCommandLine(int argc, char *argv[], char *defaultCmemFilename, 
                     powerOnWait = POWER_ON_WAIT_MODEL_1;
                     tyIOCycleWait = TY_IO_CYCLE_WAIT_MODEL_1;
                     cdIOCycleWait = CD_IO_CYCLE_WAIT_MODEL_1;
+                    i1Cycle = FIRST_CYCLE_MODEL_1;
+                    insertCycle = INSERT_CYCLE_MODEL_1;
                 } else if (*optarg == '2') {
                     cpuModel = 2;
                     cycleTime = CYCLE_TIME_MODEL_2;
                     powerOnWait = POWER_ON_WAIT_MODEL_2;
                     tyIOCycleWait = TY_IO_CYCLE_WAIT_MODEL_2;
                     cdIOCycleWait = CD_IO_CYCLE_WAIT_MODEL_2;
+                    i1Cycle = FIRST_CYCLE_MODEL_2;
+                    insertCycle = INSERT_CYCLE_MODEL_2;
                 } else {
                     printf("Invalid model number: %s\n", optarg);
                     cpuModel = 1;
@@ -194,6 +200,8 @@ static void ParseCommandLine(int argc, char *argv[], char *defaultCmemFilename, 
                     powerOnWait = POWER_ON_WAIT_MODEL_1;
                     tyIOCycleWait = TY_IO_CYCLE_WAIT_MODEL_1;
                     cdIOCycleWait = CD_IO_CYCLE_WAIT_MODEL_1;
+                    i1Cycle = FIRST_CYCLE_MODEL_1;
+                    insertCycle = INSERT_CYCLE_MODEL_1;
                 }
                 break;
 
@@ -233,9 +241,6 @@ static void ParseCommandLine(int argc, char *argv[], char *defaultCmemFilename, 
                 (void)printf("    -t    --timestamp            print a timestamp for all run state changes\n");
                 (void)printf("    -z    --zeromemory           start with zeroed memory\n");
                 (void)printf("    filename(s)                  core memory file(s) to preload\n");
-                break;
-
-            default:
                 break;
         }
     }

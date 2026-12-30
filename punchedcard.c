@@ -2,15 +2,16 @@
 //
 //  punchedcard.c - punched card simulation
 //
-//  IBM 1620 Jr Project, Computer History Museum, 2017-2026
+//  IBM 1620 Jr Project, Computer History Museum, 2017-2027
 //
 //  To recreate the experience (visual, auditory, tactile, visceral) of running historic software on a 1960s-era
 //  computer.
 //
-//    Dave Babcock  - project lead, software, website
+//    Dave Babcock  - project lead, simulator, firmware, software, website
 //   David Brock    - CHM sponsor
 //   Steve Casner   - hardware, software
 //     Joe Fredrick - hardware, firmware
+//    Paul Kimpel   - simulator, website
 //     Len Shustek  - CHM advisor
 //     Dag Spicer   - CHM advisor
 //   David Wise     - IBM 1620 expert
@@ -221,9 +222,6 @@ char ReceivePCChar(void) {
             case ACTION_ERROR:
                 (void)printf("Invalid protocol action: %d\n", achar & 0x7f);
                 break;
-
-            default:
-                break;
         }
     }
 
@@ -263,7 +261,7 @@ void SendPCChar(char achar) {
 void SendPCStatus(void) {
 
     // Send MANUAL or NOT_MANUAL status
-    if ((runState == STOPPED_STATE) && (cycle == 1)) {
+    if ((runState == STOPPED_STATE) && (cycle == i1Cycle)) {
         SendPCChar(CD_COMMAND_MANUAL);
     } else {
         SendPCChar(CD_COMMAND_NOT_MANUAL);

@@ -2,15 +2,16 @@
 //
 //  data.h - global data
 //
-//  IBM 1620 Jr Project, Computer History Museum, 2017-2026
+//  IBM 1620 Jr Project, Computer History Museum, 2017-2027
 //
 //  To recreate the experience (visual, auditory, tactile, visceral) of running historic software on a 1960s-era
 //  computer.
 //
-//    Dave Babcock  - project lead, software, website
+//    Dave Babcock  - project lead, simulator, firmware, software, website
 //   David Brock    - CHM sponsor
 //   Steve Casner   - hardware, software
 //     Joe Fredrick - hardware, firmware
+//    Paul Kimpel   - simulator, website
 //     Len Shustek  - CHM advisor
 //     Dag Spicer   - CHM advisor
 //   David Wise     - IBM 1620 expert
@@ -39,7 +40,7 @@ struct cycleCounts {
 };
 
 struct digit {
-    unsigned char check;  // parity bit not stored in simulated memory only set in registers
+    unsigned char check;
     unsigned char flag;
     unsigned char bit8;
     unsigned char bit4;
@@ -89,6 +90,17 @@ struct sabRegister {
     struct digit digit10;
     struct digit digit01;
     int value;
+};
+
+struct opAttribute {
+    bool valid;
+    int eCycle;
+    bool pIndirect;
+    bool qIndirect;
+    bool pIndex;
+    bool qIndex;
+    bool immediate;
+    bool indexOp;
 };
 
 
@@ -172,6 +184,8 @@ extern volatile struct opRegister opr;
 extern volatile struct dRegister dr;
 extern volatile struct mqRegister mqr;
 extern volatile struct sabRegister sabr;
+extern volatile struct maRegister xbr;
+extern volatile struct mqRegister xr;
 
 extern const struct maRegister initMAR;
 extern const struct maRegister initMARs[NUM_MARS];
@@ -181,6 +195,8 @@ extern const struct opRegister initOpR;
 extern const struct dRegister initDR;
 extern const struct mqRegister initMQR;
 extern const struct sabRegister initSABR;
+extern volatile struct maRegister initXBR;
+extern volatile struct mqRegister initXR;
 
 
 // =================================  Simulator Data  =================================
@@ -189,15 +205,23 @@ extern int cycleTime;
 extern int powerOnWait;
 extern int tyIOCycleWait;
 extern int cdIOCycleWait;
+extern int i1Cycle;
+extern int insertCycle;
 
 extern int cycle;
 extern int lastCycle;
-extern const int cycleLights[NUM_CYCLES];
+extern const int cycleLightsM1[NUM_CYCLES_MODEL_1];
+extern const int cycleLightsM2[NUM_CYCLES_MODEL_2];
 
 extern int opCode;
 extern const int opCycles[NUM_OPCYCLES];
 extern const bool opPIndirects[NUM_OPCYCLES];
 extern const bool opQIndirects[NUM_OPCYCLES];
+
+extern const struct opAttribute opAttributes[NUM_OPCYCLES];
+extern const unsigned char addTable[32][32];
+extern const unsigned char pCompTable[2][64];
+extern const unsigned char qCompTable[2][2][64];
 
 extern bool triggers[NUM_TRIGGERS];
 extern bool cycleTriggers[NUM_TRIGGERS];
@@ -226,6 +250,10 @@ extern struct lights lampTestLights;
 extern struct lights brightnessTestLights;
 extern struct lights snakeTestLights;
 extern struct lights ibmTestLights;
+extern struct lights lightsM1;
+extern struct lights lightsM2;
+
+extern int modelCycleCount;
 
 extern const int snakeUpperLights[7][40];
 extern const int snakeLowerLights[19];

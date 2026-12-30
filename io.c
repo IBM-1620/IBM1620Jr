@@ -2,15 +2,16 @@
 //
 //  io.c - io threads
 //
-//  IBM 1620 Jr Project, Computer History Museum, 2017-2026
+//  IBM 1620 Jr Project, Computer History Museum, 2017-2027
 //
 //  To recreate the experience (visual, auditory, tactile, visceral) of running historic software on a 1960s-era
 //  computer.
 //
-//    Dave Babcock  - project lead, software, website
+//    Dave Babcock  - project lead, simulator, firmware, software, website
 //   David Brock    - CHM sponsor
 //   Steve Casner   - hardware, software
 //     Joe Fredrick - hardware, firmware
+//    Paul Kimpel   - simulator, website
 //     Len Shustek  - CHM advisor
 //     Dag Spicer   - CHM advisor
 //   David Wise     - IBM 1620 expert
@@ -297,6 +298,9 @@ void WriteTYCommand(char achar) {
 void WriteTYChar(char achar) {
     (void)write(ctOutPipe[1], &achar, 1);
     int wait = charWait[((int)achar & 0x7f) - 32];
+    if (cpuModel == 2) {
+        wait = wait / 1.5;
+    }
     if (achar == PROTOCOL_RETURN) {
         wait += (TIMING_CARRIAGE_RETURN * currentPosition) / 80;
     }
@@ -538,7 +542,11 @@ void *PCOut(void *arg) {
 }
 
 static inline void SetIOWait(int wait) {
-    ioWait = wait;
+    if (cpuModel == 1) {
+        ioWait = wait;
+    } else {
+        ioWait = 2 * wait;
+    }
     triggers[IO_HOLD_TRIGGER] = ON;
     cycleTriggers[IO_HOLD_TRIGGER] = ON;
 }

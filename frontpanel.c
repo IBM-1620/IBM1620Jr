@@ -2,15 +2,16 @@
 //
 //  frontpanel_rpi.c - front panel thread
 //
-//  IBM 1620 Jr Project, Computer History Museum, 2017-2026
+//  IBM 1620 Jr Project, Computer History Museum, 2017-2027
 //
 //  To recreate the experience (visual, auditory, tactile, visceral) of running historic software on a 1960s-era
 //  computer.
 //
-//    Dave Babcock  - project lead, software, website
+//    Dave Babcock  - project lead, simulator, firmware, software, website
 //   David Brock    - CHM sponsor
 //   Steve Casner   - hardware, software
 //     Joe Fredrick - hardware, firmware
+//    Paul Kimpel   - simulator, website
 //     Len Shustek  - CHM advisor
 //     Dag Spicer   - CHM advisor
 //   David Wise     - IBM 1620 expert
@@ -61,8 +62,8 @@ static int lowerSnakeIncrement = 0;
 static int statusSnakeIndex = 0;
 static int statusSnakeIncrement = 0;
 static int snakeDelayCounter = 0;
-static struct lights *displayLights = NULL;
-static const char *lightMap = NULL;
+static struct lights *displayLights = &powerOffLights;
+static const char *lightMap = realisticMap;
 static int riseDelta = RISE_DELTA;
 static int fallDelta = FALL_DELTA;
 static struct timespec sleepTime = { 0, 0L };
@@ -93,6 +94,36 @@ void StartFrontPanel(void) {
 // Stop front panel
 void StopFrontPanel(void) {
     (void)pthread_join(frontPanelThread, NULL);
+}
+
+// Set test mode
+void SetTestMode(int mode) {
+    testMode = mode;
+    switch (mode) {
+        case NO_TEST:
+            displayLights = &powerOffLights;
+            break;
+        case LAMP_TEST:
+            displayLights = &lampTestLights;
+            break;
+        case BRIGHTNESS_TEST:
+            displayLights = &brightnessTestLights;
+            break;
+        case SNAKE_TEST:
+            displayLights = &snakeTestLights;
+            break;
+        case IBM_TEST:
+            displayLights = &ibmTestLights;
+			break;
+        case MODEL_1_TEST:
+            displayLights = &lightsM1;
+			break;
+        case MODEL_2_TEST:
+            displayLights = &lightsM2;
+			break;
+        default:
+            displayLights = &powerOffLights;
+    }
 }
 
 // Front panel thread
@@ -209,8 +240,7 @@ static void UpdateFrontPanel(void) {
         manualScr = FALSE;
         checkStopScr = FALSE;
 
-        testMode = NO_TEST;
-        displayLights = &powerOffLights;
+        SetTestMode(NO_TEST);
 
     } else if (powerState == POWER_OFF) {
 
@@ -228,24 +258,31 @@ static void UpdateFrontPanel(void) {
         if (inputs[SPARE_1_SWITCH]) {
 
             if (inputs[PROGRAM_1_SWITCH]) {
-                testMode = LAMP_TEST;
-                displayLights = &lampTestLights;
+                SetTestMode(LAMP_TEST);
                 if (inputs[PARITY_STOP_SWITCH]) {
                     lampTestLights.pwms[MAR_CHK_LIGHT] = 0;
+                    lampTestLights.pwms[MBR_E_CHK_LIGHT] = 0;
+                    lampTestLights.pwms[MBR_O_CHK_LIGHT] = 0;
                 } else {
                     lampTestLights.pwms[MAR_CHK_LIGHT] = 255;
+                    lampTestLights.pwms[MBR_E_CHK_LIGHT] = 255;
+                    lampTestLights.pwms[MBR_O_CHK_LIGHT] = 255;
                 }
                 if (inputs[IO_STOP_SWITCH]) {
+                    lampTestLights.pwms[IO_LIGHT] = 0;
                     lampTestLights.pwms[RD_CHK_LIGHT] = 0;
                     lampTestLights.pwms[WR_CHK_LIGHT] = 0;
                 } else {
+                    lampTestLights.pwms[IO_LIGHT] = 255;
                     lampTestLights.pwms[RD_CHK_LIGHT] = 255;
                     lampTestLights.pwms[WR_CHK_LIGHT] = 255;
                 }
                 if (inputs[OFLOW_STOP_SWITCH]) {
+                    lampTestLights.pwms[OFLOW_LIGHT] = 0;
                     lampTestLights.pwms[EXP_CHK_LIGHT] = 0;
                     lampTestLights.pwms[ARITH_CHK_LIGHT] = 0;
                 } else {
+                    lampTestLights.pwms[OFLOW_LIGHT] = 255;
                     lampTestLights.pwms[EXP_CHK_LIGHT] = 255;
                     lampTestLights.pwms[ARITH_CHK_LIGHT] = 255;
                 }
@@ -260,10 +297,10 @@ static void UpdateFrontPanel(void) {
                 lampTestLights.gpios[-MANUAL_LIGHT] = !inputs[STOP_SIE_SWITCH];
                 lampTestLights.gpios[-CHECK_STOP_LIGHT] = !inputs[INSTANT_STOP_SCE_SWITCH];
                 if (inputs[DISPLAY_MAR_SWITCH]) {
-                    lampTestLights.pwms[MAR_00100_LIGHT] = (marSelector & 1) ? 255 : 0;
-                    lampTestLights.pwms[MAR_00200_LIGHT] = (marSelector & 2) ? 255 : 0;
-                    lampTestLights.pwms[MAR_00400_LIGHT] = (marSelector & 4) ? 255 : 0;
-                    lampTestLights.pwms[MAR_00800_LIGHT] = (marSelector & 8) ? 255 : 0;
+                    lampTestLights.pwms[MAR_00100_LIGHT] = ((marSelector + 1) & 1) ? 255 : 0;
+                    lampTestLights.pwms[MAR_00200_LIGHT] = ((marSelector + 1) & 2) ? 255 : 0;
+                    lampTestLights.pwms[MAR_00400_LIGHT] = ((marSelector + 1) & 4) ? 255 : 0;
+                    lampTestLights.pwms[MAR_00800_LIGHT] = ((marSelector + 1) & 8) ? 255 : 0;
                     lampTestLights.pwms[MAR_00C00_LIGHT] = 0;
                 } else {
                     lampTestLights.pwms[MAR_00100_LIGHT] = 255;
@@ -274,13 +311,11 @@ static void UpdateFrontPanel(void) {
                 }
 
             } else if (inputs[PROGRAM_2_SWITCH]) {
-                testMode = BRIGHTNESS_TEST;
-                displayLights = &brightnessTestLights;
+                SetTestMode(BRIGHTNESS_TEST);
 
             } else if (inputs[PROGRAM_3_SWITCH]) {
                 if (testMode != SNAKE_TEST) {
-                    testMode = SNAKE_TEST;
-                    displayLights = &snakeTestLights;
+                    SetTestMode(SNAKE_TEST);
                     upperSnakeRow1 = 1;
                     upperSnakeColumn1 = 1;
                     upperSnakeRow2 = 5;
@@ -341,22 +376,16 @@ static void UpdateFrontPanel(void) {
                 }
 
             } else if (inputs[PROGRAM_4_SWITCH]) {
-                testMode = IBM_TEST;
-                displayLights = &ibmTestLights;
+                SetTestMode(IBM_TEST);
 
             } else {
-                testMode = NO_TEST;
-                displayLights = &powerOffLights;
+                SetTestMode(NO_TEST);
             }
-
-        } else {
-            testMode = NO_TEST;
-            displayLights = &powerOffLights;
         }
 
-    } else /* powerState == POWER_ON || POWER_READY */{
+    } else /* powerState == POWER_ON || POWER_READY */ {
 
-        testMode = NO_TEST;
+        SetTestMode(NO_TEST);
         displayLights = &simulatorLights;
         if (lightMode == REALISTIC_LIGHTS) {
             lightMap = realisticMap;

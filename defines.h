@@ -2,15 +2,16 @@
 //
 //  defines.h - global defines
 //
-//  IBM 1620 Jr Project, Computer History Museum, 2017-2026
+//  IBM 1620 Jr Project, Computer History Museum, 2017-2027
 //
 //  To recreate the experience (visual, auditory, tactile, visceral) of running historic software on a 1960s-era
 //  computer.
 //
-//    Dave Babcock  - project lead, software, website
+//    Dave Babcock  - project lead, simulator, firmware, software, website
 //   David Brock    - CHM sponsor
 //   Steve Casner   - hardware, software
 //     Joe Fredrick - hardware, firmware
+//    Paul Kimpel   - simulator, website
 //     Len Shustek  - CHM advisor
 //     Dag Spicer   - CHM advisor
 //   David Wise     - IBM 1620 expert
@@ -23,7 +24,7 @@
 // Simulator version
 
 #define SIM_VERSION_MAJOR 1
-#define SIM_VERSION_MINOR 2 
+#define SIM_VERSION_MINOR 3 
 
 
 // =================================  Basic Defines  =================================
@@ -131,6 +132,8 @@
 #define BRIGHTNESS_TEST 2
 #define SNAKE_TEST      3
 #define IBM_TEST        4
+#define MODEL_1_TEST    5
+#define MODEL_2_TEST    6
 
 // marSelector values
 
@@ -237,6 +240,9 @@
 #define MBR_EVEN_CHECK_INDICATOR      16
 #define MBR_ODD_CHECK_INDICATOR       17
 #define ANY_DATA_INDICATOR            19
+#define IX_BAND_0_INDICATOR           30  // Model 2
+#define IX_BAND_1_INDICATOR           31  // Model 2
+#define IX_BAND_2_INDICATOR           32  // Model 2
 
 // Miscellaneous definitions
 
@@ -281,6 +287,38 @@
 #define TY_IO_CYCLE_WAIT_MODEL_2  10000                          // number of cpu cycles per typewriter character model 2
 #define CD_IO_CYCLE_WAIT_MODEL_1  1                              // number of cpu cycles per punched card character model 1
 #define CD_IO_CYCLE_WAIT_MODEL_2  1                              // number of cpu cycles per punched card character model 2
+#define MODEL_1_CYCLE_COUNT       (2 * CYCLES_PER_SEC_MODEL_1)   // number of cpu cycles to display model 1 indicator
+#define MODEL_2_CYCLE_COUNT       (2 * CYCLES_PER_SEC_MODEL_2)   // number of cpu cycles to display model 2 indicator
+
+// Machine cycles
+
+#define FIRST_CYCLE_MODEL_1    1  // first instruction cycle model 1 (I-1)
+#define FIRST_CYCLE_MODEL_2  101  // first instruction cycle model 2 (I-1)
+
+#define INSERT_CYCLE_MODEL_1  31  // first Insert/Load cycle model 1 (E-31)
+#define INSERT_CYCLE_MODEL_2 132  // first Insert/Load cycle model 2 (E-2)
+
+#define I1_CYCLE_MODEL_2  101  // instruction cycle model 2 (I-1)
+#define I2_CYCLE_MODEL_2  102  // instruction cycle model 2 (I-2)
+#define I3_CYCLE_MODEL_2  103  // instruction cycle model 2 (I-3)
+#define I4_CYCLE_MODEL_2  104  // instruction cycle model 2 (I-4)
+#define I5_CYCLE_MODEL_2  105  // instruction cycle model 2 (I-5)
+#define I6_CYCLE_MODEL_2  106  // instruction cycle model 2 (I-6)
+#define IX_CYCLE_MODEL_2  111  // indexing cycle model 2 (IX)
+#define IA1_CYCLE_MODEL_2 121  // indirect addressing model 2 (IA-1)
+#define IA2_CYCLE_MODEL_2 122  // indirect addressing model 2 (IA-2)
+#define IA3_CYCLE_MODEL_2 123  // indirect addressing model 2 (IA-3)
+#define E1_CYCLE_MODEL_2  131  // execution cycle model 2 (E-1)
+#define E2_CYCLE_MODEL_2  132  // execution cycle model 2 (E-2)
+#define E3_CYCLE_MODEL_2  133  // execution cycle model 2 (E-3)
+#define E4_CYCLE_MODEL_2  134  // execution cycle model 2 (E-4)
+#define E5_CYCLE_MODEL_2  135  // execution cycle model 2 (E-5)
+
+// Model 2 index registers
+
+#define IX_BAND_1_UNITS  304  // units digit address of band 1 index register 0
+#define IX_BAND_2_OFFSET  40  // address offset of band 2 index registers
+#define IX_LENGTH          5  // digits per index register
 
 #define DB  10       // debounce interval (100msec)
 #define INF INT_MAX  // max debounce interval
@@ -288,8 +326,9 @@
 #define NUM_NUMERIC_CHARS    32
 #define NUM_ALPHAMERIC_CHARS 256
 #define NUM_CMEM_FILES       10
-#define NUM_CYCLES           57
-#define NUM_TRIGGERS         77
+#define NUM_CYCLES_MODEL_1   57
+#define NUM_CYCLES_MODEL_2   36
+#define NUM_TRIGGERS         121
 #define NUM_TRIGGER_LIGHTS   54
 #define NUM_MARS             12
 #define NUM_OPCYCLES         100
@@ -515,31 +554,81 @@ typedef unsigned char memDigit;
 #define EXP_CHK_TRIGGER   52
 #define ARITH_CHK_TRIGGER 53
 
-// Internal Triggers (not displayed)
+// Common Internal Triggers (not displayed)
 
-#define I_CYCLE_ENTRY_TRIGGER   54
-#define E_CYCLE_ENTRY_TRIGGER   55
-#define SAVE_CTRL_TRIGGER       56
-#define BT_BTM_BTFL_TRIGGER     57
-#define INSERT_TRIGGER          58
-#define MULTIPLY_UNITS_TRIGGER  59
-#define NEXT_IA_TRIGGER         60
-#define P_Q_TRIGGER             61
-#define SCAN_MINUS_TRIGGER      62
-#define SCAN_Q_EXIT_TRIGGER     63
-#define D_GT_99_TRIGGER         64
-#define CNTR_COMP_TRIGGER       65
-#define HI_ORDER_ZERO_TRIGGER   66
-#define NORM_SHIFT_R_TRIGGER    67
-#define SIG_DIGIT_TRIGGER       68
-#define FORCE_FLAG_1_TRIGGER    69
-#define HP_AUX_TRIGGER          70
-#define L1_MODULO_TRIGGER       71
-#define L2_MODULO_TRIGGER       72
-#define SCAN_Q_LATCH            73
-#define EXP_MODIFY_REQD_TRIGGER 74
-#define MULT_CORRECT_TRIGGER    75
-#define PE_ZERO_TRIGGER         76
+#define CNTR_COMP_TRIGGER       54
+#define D_GT_99_TRIGGER         55
+#define EXP_MODIFY_REQD_TRIGGER 56
+#define E_CYCLE_ENTRY_TRIGGER   57
+#define FORCE_FLAG_1_TRIGGER    58
+#define HI_ORDER_ZERO_TRIGGER   59
+#define HP_AUX_TRIGGER          60
+#define I_CYCLE_ENTRY_TRIGGER   61
+#define MULTIPLY_UNITS_TRIGGER  62
+#define NORM_SHIFT_R_TRIGGER    63
+#define P_Q_TRIGGER             64
+#define SAVE_CTRL_TRIGGER       65
+#define SCAN_MINUS_TRIGGER      66
+#define SCAN_Q_EXIT_TRIGGER     67
+#define SCAN_Q_TRIGGER          68
+#define SIG_DIGIT_TRIGGER       69
+
+// Model 1 Internal Triggers (not displayed)
+
+#define BT_BTM_BTFL_TRIGGER  70
+#define INSERT_TRIGGER       71
+#define L1_MODULO_TRIGGER    72
+#define L2_MODULO_TRIGGER    73
+#define MULT_CORRECT_TRIGGER 74
+#define NEXT_IA_TRIGGER      75
+#define PE_ZERO_TRIGGER      76
+
+// Model 2 Internal Triggers (not displayed)
+
+#define ADD_ENT_TRIGGER            77
+#define ADD_MODE_TRIGGER           78
+#define DIGIT_FORCE_ENTRY_TRIGGER  79
+#define DIG_FORCE_MODE_TRIGGER     80
+#define EXMIT_ENT_TRIGGER          81
+#define EXMIT_MODE_TRIGGER         82
+#define EXP_ADD_TRIGGER            83
+#define EXP_MODIFY_TRIGGER         84
+#define EXP_MOD_ENTRY_TRIGGER      85
+#define EXP_XMIT_TRIGGER           86
+#define EXTRA_SFT_CYC_TRIGGER      87
+#define FALSE_XMIT_ENTRY_TRIGGER   88
+#define FALSE_XMIT_TRIGGER         89
+#define FDIV_ENTRY_TRIGGER         90
+#define FDIV_TRIGGER               91
+#define FIRST_CYCLE_DLYD_TRIGGER   92
+#define FL_1_TRIGGER               93
+#define FL_2_TRIGGER               94
+#define FMUL_ENTRY_TRIGGER         95
+#define FMUL_MODE_TRIGGER          96
+#define FRAC_ADD_ENTRY_TRIGGER     97
+#define FRAC_ADD_MODE_TRIGGER      98
+#define FRAC_COMPARE_MODE_TRIGGER  99
+#define FRAC_COMPR_ENTRY_TRIGGER  100
+#define IA_ENT_TRIGGER            101
+#define IA_SEL_TRIGGER            102
+#define IX_BAND_1_TRIGGER         103
+#define IX_BAND_2_TRIGGER         104
+#define IX_ENT_TRIGGER            105
+#define IX_EXEC_TRIGGER           106
+#define LAST_LD_CYC_TRIGGER       107
+#define LD_ENTRY_TRIGGER          108
+#define LD_TRIGGER                109
+#define MBR_E_CHK_TRIGGER         110
+#define MC_1_TRIGGER              111
+#define MC_2_TRIGGER              112
+#define P_COMP_TRIGGER            113
+#define RESULT_XMIT_TRIGGER       114
+#define SCAN_ENTRY_TRIGGER        115
+#define SCAN_MODE_TRIGGER         116
+#define SHIFT_ENTRY_TRIGGER       117
+#define SHIFT_MODE_TRIGGER        118
+#define TWO_DIG_CTRL_TRIGGER      119
+#define X_SIG_DIGIT_TRIGGER       120
 
 
 // =================================  Hardware Offsets  =================================
@@ -823,20 +912,20 @@ typedef unsigned char memDigit;
 // PARITY (pwm, gpio)
 
 #define MAR_CHK_LIGHT      63
-//      MBR_E_CHK_LIGHT <56>
-//      MBR_O_CHK_LIGHT <62>
+#define MBR_E_CHK_LIGHT    56
+#define MBR_O_CHK_LIGHT    62
 #define PARITY_STOP_SWITCH 18
 
 // I/O (pwm, gpio)
 
-//      UNLABELED_LIGHT <61>
+#define IO_LIGHT       61
 #define RD_CHK_LIGHT   57
 #define WR_CHK_LIGHT   54
 #define IO_STOP_SWITCH 20
 
 // O'FLOW (pwm, gpio)
 
-//      UNLABELED_LIGHT <60>
+#define OFLOW_LIGHT       60
 #define EXP_CHK_LIGHT     58
 #define ARITH_CHK_LIGHT   59
 #define OFLOW_STOP_SWITCH 22

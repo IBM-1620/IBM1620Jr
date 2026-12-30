@@ -2,15 +2,16 @@
 //
 //  data.c - global data
 //
-//  IBM 1620 Jr Project, Computer History Museum, 2017-2026
+//  IBM 1620 Jr Project, Computer History Museum, 2017-2027
 //
 //  To recreate the experience (visual, auditory, tactile, visceral) of running historic software on a 1960s-era
 //  computer.
 //
-//    Dave Babcock  - project lead, software, website
+//    Dave Babcock  - project lead, simulator, firmware, software, website
 //   David Brock    - CHM sponsor
 //   Steve Casner   - hardware, software
 //     Joe Fredrick - hardware, firmware
+//    Paul Kimpel   - simulator, website
 //     Len Shustek  - CHM advisor
 //     Dag Spicer   - CHM advisor
 //   David Wise     - IBM 1620 expert
@@ -51,22 +52,22 @@ bool zeroOpt = FALSE;
 int cmemCount = 0;
 char *cmemFiles[NUM_CMEM_FILES] = {0};
 char *defaultCmemFilename = (char*)"core_memory.cmem";
-char *programFiles[16] = {"PROGRAMS/APP_Power_Of_2.cmem",
+char *programFiles[16] = {"PROGRAMS/AP01_Power_of_2.cmem",
+                          "PROGRAMS/AP02_Prime_Numbers.cmem",
+                          "PROGRAMS/AP03_Digits_of_pi.cmem",
                           "PROGRAMS/CU00_Console.cmem",
                           "PROGRAMS/CU01_General_Op_Codes.cmem",
                           "PROGRAMS/CU05_Special_Instructions.cmem",
                           "PROGRAMS/FP01_Floating_Point_Instructions.cmem",
                           "PROGRAMS/CU03_Indirect_Addressing.cmem",
+                          "PROGRAMS/CU10_Model_2_Instructions.cmem",
                           "PROGRAMS/CS01_Check_Stops.cmem",
                           "PROGRAMS/DX05L_Core_Storage_L_20K.cmem",
                           "PROGRAMS/DX05H_Core_Storage_H_20K.cmem",
                           "PROGRAMS/CU04_Additional_Core.cmem",
                           "PROGRAMS/DX03_Console_Typewriter.cmem",
                           "PROGRAMS/IO02_Card_IO.cmem",
-                          "PROGRAMS/IO03_Card_IO_Reliability.cmem",
-                          NULL,
-                          NULL,
-                          NULL};
+                          "PROGRAMS/IO03_Card_IO_Reliability.cmem"};
 
 
 // =================================  Shared Data  =================================
@@ -153,6 +154,11 @@ volatile struct mqRegister mqr =
     {{1, 0, 0, 0, 0, 0, 0}, 0};
 volatile struct sabRegister sabr =
     {{1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, 0};
+volatile struct maRegister xbr =
+    {{1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0},
+     {1, 0, 0, 0, 0, 0, 0}, 0};
+volatile struct mqRegister xr =
+    {{1, 0, 0, 0, 0, 0, 0}, 0};
 
 const struct maRegister initMAR =
     {{1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0},
@@ -194,6 +200,11 @@ const struct mqRegister initMQR =
     {{1, 0, 0, 0, 0, 0, 0}, 0};
 const struct sabRegister initSABR =
     {{1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, 0};
+volatile struct maRegister initXBR =
+    {{1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0}, {1, 0, 0, 0, 0, 0, 0},
+     {1, 0, 0, 0, 0, 0, 0}, 0};
+volatile struct mqRegister initXR =
+    {{1, 0, 0, 0, 0, 0, 0}, 0};
 
 
 // =================================  Simulator Data  =================================
@@ -202,16 +213,23 @@ int cycleTime = CYCLE_TIME_MODEL_1;
 int powerOnWait = POWER_ON_WAIT_MODEL_1;
 int tyIOCycleWait = TY_IO_CYCLE_WAIT_MODEL_1;
 int cdIOCycleWait = CD_IO_CYCLE_WAIT_MODEL_1;
+int i1Cycle = FIRST_CYCLE_MODEL_1;
+int insertCycle = INSERT_CYCLE_MODEL_1;
 
 int cycle = 1;
 int lastCycle = 0;
-const int cycleLights[NUM_CYCLES] =
+const int cycleLightsM1[NUM_CYCLES_MODEL_1] =
     {       -1,  I1_LIGHT,  I2_LIGHT,  I3_LIGHT,  I4_LIGHT,  I5_LIGHT,  I6_LIGHT, I7_LIGHT,  I8_LIGHT,  T1_LIGHT,
       T2_LIGHT, E11_LIGHT, E12_LIGHT, E13_LIGHT, E14_LIGHT, E15_LIGHT, E16_LIGHT, E17_LIGHT, E18_LIGHT, E19_LIGHT,
      E20_LIGHT, E21_LIGHT, E22_LIGHT, E23_LIGHT,        -1,        -1, E26_LIGHT, E27_LIGHT, E28_LIGHT, E29_LIGHT,
      E30_LIGHT, E31_LIGHT, E32_LIGHT, E33_LIGHT, E34_LIGHT, E35_LIGHT, E36_LIGHT, E37_LIGHT, E38_LIGHT, E39_LIGHT,
      E40_LIGHT, E41_LIGHT, E42_LIGHT, E43_LIGHT, E44_LIGHT, E45_LIGHT, E46_LIGHT, E47_LIGHT, E48_LIGHT, E49_LIGHT,
      E50_LIGHT, E51_LIGHT, E52_LIGHT, E53_LIGHT, E54_LIGHT, E55_LIGHT, I1_LIGHT};
+const int cycleLightsM2[NUM_CYCLES_MODEL_2] =
+    {       -1,  I1_LIGHT,  I2_LIGHT,  I3_LIGHT,  I4_LIGHT,  I5_LIGHT,  I6_LIGHT,        -1,        -1,        -1,
+            -1,  I7_LIGHT,        -1,        -1,        -1,        -1,        -1,        -1,        -1,        -1,
+            -1,  I8_LIGHT,  T1_LIGHT,  T2_LIGHT,        -1,        -1,        -1,        -1,        -1,        -1,
+            -1, E11_LIGHT, E12_LIGHT, E13_LIGHT, E14_LIGHT, E15_LIGHT};
 
 int opCode = 0;
 const int opCycles[NUM_OPCYCLES] =
@@ -267,6 +285,202 @@ const bool opQIndirects[NUM_OPCYCLES] =
      FALSE, FALSE, FALSE, FALSE, FALSE,  //     -,    -,    -,    -,    -
      FALSE, FALSE, FALSE, FALSE, FALSE,  //     -,    -,    -,    -,    -
      FALSE, FALSE, FALSE, FALSE, FALSE}; //     -,    -,    -,    -,    -
+
+const struct opAttribute opAttributes[NUM_OPCYCLES] =
+    {{FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 00
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 01 FADD
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 02 FSUB
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 03 FMUL
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 04
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 05 FSL
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 06 TFL
+     { TRUE, E2_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 07 BTFL
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 08 FSR
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 09 FDIV
+     { TRUE, E2_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE, FALSE},          // 10 BTAM
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE, FALSE},          // 11 AM
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE, FALSE},          // 12 SM
+     { TRUE, E5_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE, FALSE},          // 13 MM
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE, FALSE},          // 14 CM
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE, FALSE},          // 15 TDM
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE, FALSE},          // 16 TFM
+     { TRUE, E2_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE, FALSE},          // 17 BTM
+     { TRUE, E5_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE, FALSE},          // 18 LDM
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE, FALSE},          // 19 DM
+     { TRUE, E2_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 20 BTA
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 21 A
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 22 S
+     { TRUE, E5_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 23 M
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 24 C
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 25 TD
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 26 TF
+     { TRUE, E2_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 27 BT
+     { TRUE, E5_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 28 LD
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 29 D
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 30 TRNM
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 31 TR
+     { TRUE, E2_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 32 SF
+     { TRUE, E2_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 33 CF
+     { TRUE,                0, FALSE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 34 K
+     { TRUE, E2_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 35 DN
+     { TRUE,                0,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 36 RN
+     { TRUE,                0,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 37 RA
+     { TRUE, E2_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 38 WN
+     { TRUE, E2_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 39 WA
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 40
+     { TRUE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 41 NOP
+     { TRUE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 42 BB
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 43 BD
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 44 BNF
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 45 BNR
+     { TRUE,                0,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 46 BI
+     { TRUE,                0,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 47 BNI
+     { TRUE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 48 H
+     { TRUE,                0,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 49 B
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 50
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 51
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 52
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 53
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 54
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 55 BNG
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 56
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 57
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 58
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 59
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE, FALSE, FALSE},          // 60 BS
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE, FALSE,  TRUE},          // 61 BX
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE,  TRUE},          // 62 BXM
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE, FALSE,  TRUE},          // 63 BCX
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE,  TRUE},          // 64 BCXM
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE, FALSE,  TRUE},          // 65 BLX
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE,  TRUE,  TRUE},          // 66 BLXM
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE, FALSE,  TRUE, FALSE, FALSE,  TRUE},          // 67 BSX
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 68
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 69
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 70 MA
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 71 MF
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 72
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 73
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 74
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 75
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 76
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 77
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 78
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 79
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 80
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 81
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 82
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 83
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 84
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 85
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 86
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 87
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 88
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 89
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 90 BBT
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 91 BMK
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 92 ORF
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 93 ANDF
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 94 CPFL
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 95 EORF
+     { TRUE, E5_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 96 OTD
+     { TRUE, E1_CYCLE_MODEL_2,  TRUE,  TRUE,  TRUE,  TRUE, FALSE, FALSE},          // 97 DTO
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE},          // 98
+     {FALSE,                0, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE}};         // 99
+
+const unsigned char addTable[32][32] =
+    {{0x00, 0x01, 0x02, 0x03, 0x06, 0x07, 0x00, 0x09, 0x0a, 0x03, 0x0a, 0x03, 0x0e, 0x07, 0x0a, 0x0b,
+      0x00, 0x01, 0x02, 0x03, 0x06, 0x07, 0x00, 0x09, 0x0a, 0x03, 0x0a, 0x03, 0x0e, 0x07, 0x0a, 0x0b},
+     {0x23, 0x02, 0x23, 0x02, 0x25, 0x24, 0x21, 0x08, 0x29, 0x20, 0x29, 0x20, 0x2d, 0x24, 0x29, 0x28,
+      0x01, 0x00, 0x05, 0x04, 0x27, 0x26, 0x07, 0x0e, 0x69, 0x60, 0x6d, 0x64, 0x6f, 0x66, 0x6f, 0x6e},
+     {0x22, 0x23, 0x04, 0x25, 0x26, 0x27, 0x06, 0x29, 0x60, 0x61, 0x44, 0x65, 0x66, 0x67, 0x46, 0x69,
+      0x02, 0x03, 0x04, 0x25, 0x0e, 0x07, 0x08, 0x29, 0x40, 0x41, 0x44, 0x65, 0x4e, 0x47, 0x48, 0x69},
+     {0x01, 0x00, 0x25, 0x24, 0x07, 0x04, 0x07, 0x28, 0x61, 0x60, 0x65, 0x64, 0x67, 0x64, 0x67, 0x68,
+      0x03, 0x02, 0x25, 0x24, 0x0f, 0x06, 0x0b, 0x2a, 0x63, 0x62, 0x65, 0x64, 0x6f, 0x66, 0x6b, 0x6a},
+     {0x04, 0x25, 0x26, 0x07, 0x08, 0x29, 0x68, 0x41, 0x42, 0x43, 0x62, 0x43, 0x4a, 0x4b, 0x6a, 0x43,
+      0x04, 0x25, 0x26, 0x07, 0x08, 0x29, 0x60, 0x41, 0x62, 0x63, 0x62, 0x63, 0x6a, 0x6b, 0x62, 0x63},
+     {0x23, 0x22, 0x23, 0x02, 0x29, 0x20, 0x69, 0x40, 0x61, 0x60, 0x61, 0x60, 0x69, 0x60, 0x69, 0x60,
+      0x05, 0x24, 0x25, 0x04, 0x23, 0x22, 0x67, 0x46, 0x65, 0x64, 0x65, 0x64, 0x63, 0x62, 0x67, 0x66},
+     {0x26, 0x27, 0x2c, 0x0d, 0x68, 0x69, 0x60, 0x41, 0x64, 0x65, 0x6c, 0x4d, 0x6c, 0x6d, 0x64, 0x45,
+      0x06, 0x07, 0x2c, 0x0d, 0x48, 0x49, 0x60, 0x41, 0x64, 0x65, 0x6c, 0x6d, 0x6c, 0x6d, 0x64, 0x65},
+     {0x09, 0x08, 0x29, 0x28, 0x41, 0x40, 0x65, 0x44, 0x65, 0x64, 0x65, 0x64, 0x65, 0x64, 0x65, 0x64,
+      0x07, 0x06, 0x61, 0x60, 0x43, 0x42, 0x63, 0x42, 0x67, 0x66, 0x65, 0x64, 0x67, 0x66, 0x67, 0x66},
+     {0x28, 0x29, 0x60, 0x61, 0x42, 0x63, 0x44, 0x65, 0x66, 0x67, 0x66, 0x67, 0x46, 0x67, 0x46, 0x67,
+      0x08, 0x09, 0x40, 0x41, 0x42, 0x63, 0x44, 0x65, 0x46, 0x47, 0x46, 0x47, 0x46, 0x67, 0x46, 0x67},
+     {0x21, 0x40, 0x61, 0x42, 0x63, 0x62, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66,
+      0x09, 0x48, 0x45, 0x46, 0x67, 0x66, 0x47, 0x46, 0x69, 0x68, 0x65, 0x66, 0x67, 0x66, 0x67, 0x66},
+     {0x2a, 0x2b, 0x64, 0x65, 0x66, 0x63, 0x46, 0x65, 0x66, 0x67, 0x66, 0x67, 0x66, 0x67, 0x46, 0x67,
+      0x0a, 0x0b, 0x44, 0x65, 0x4a, 0x63, 0x4c, 0x65, 0x44, 0x45, 0x44, 0x65, 0x4e, 0x67, 0x4c, 0x65},
+     {0x01, 0x40, 0x65, 0x66, 0x67, 0x62, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66,
+      0x0b, 0x4a, 0x65, 0x66, 0x4f, 0x46, 0x4f, 0x66, 0x6b, 0x6a, 0x65, 0x66, 0x6f, 0x66, 0x6f, 0x66},
+     {0x2c, 0x2d, 0x64, 0x65, 0x48, 0x69, 0x6c, 0x65, 0x66, 0x67, 0x66, 0x67, 0x4e, 0x6f, 0x6e, 0x67,
+      0x0c, 0x2d, 0x64, 0x45, 0x48, 0x69, 0x64, 0x65, 0x66, 0x67, 0x66, 0x67, 0x6e, 0x6f, 0x66, 0x67},
+     {0x21, 0x60, 0x61, 0x42, 0x6b, 0x62, 0x6f, 0x66, 0x67, 0x66, 0x67, 0x66, 0x6f, 0x66, 0x6f, 0x66,
+      0x0d, 0x6c, 0x65, 0x46, 0x67, 0x66, 0x67, 0x46, 0x6d, 0x6c, 0x65, 0x66, 0x67, 0x66, 0x67, 0x66},
+     {0x2e, 0x2f, 0x6c, 0x6d, 0x68, 0x69, 0x64, 0x65, 0x66, 0x67, 0x6e, 0x6f, 0x6e, 0x6f, 0x66, 0x67,
+      0x0e, 0x0f, 0x6c, 0x4d, 0x48, 0x69, 0x64, 0x65, 0x64, 0x65, 0x6c, 0x6d, 0x6c, 0x6d, 0x64, 0x65},
+     {0x09, 0x48, 0x69, 0x6a, 0x63, 0x62, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66,
+      0x0f, 0x4e, 0x61, 0x62, 0x47, 0x46, 0x67, 0x46, 0x6f, 0x6e, 0x65, 0x66, 0x67, 0x66, 0x67, 0x66},
+     {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+      0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f},
+     {0x27, 0x26, 0x07, 0x06, 0x21, 0x20, 0x41, 0x40, 0x09, 0x00, 0x09, 0x00, 0x09, 0x00, 0x49, 0x40,
+      0x21, 0x00, 0x21, 0x00, 0x21, 0x00, 0x21, 0x00, 0x69, 0x40, 0x69, 0x40, 0x69, 0x40, 0x69, 0x40},
+     {0x02, 0x03, 0x04, 0x25, 0x06, 0x01, 0x06, 0x23, 0x40, 0x41, 0x44, 0x65, 0x46, 0x41, 0x46, 0x63,
+      0x22, 0x03, 0x24, 0x25, 0x28, 0x01, 0x2a, 0x23, 0x60, 0x41, 0x64, 0x65, 0x68, 0x41, 0x6a, 0x63},
+     {0x05, 0x04, 0x25, 0x24, 0x07, 0x00, 0x47, 0x60, 0x41, 0x40, 0x65, 0x64, 0x47, 0x40, 0x47, 0x60,
+      0x23, 0x02, 0x27, 0x26, 0x29, 0x08, 0x29, 0x28, 0x63, 0x42, 0x67, 0x66, 0x69, 0x48, 0x69, 0x68},
+     {0x24, 0x27, 0x02, 0x03, 0x2c, 0x27, 0x4e, 0x47, 0x48, 0x4b, 0x4a, 0x4b, 0x4c, 0x4f, 0x4e, 0x4f,
+      0x24, 0x25, 0x2a, 0x2b, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x6b, 0x6c, 0x6d, 0x6e, 0x6f},
+     {0x27, 0x26, 0x07, 0x06, 0x29, 0x22, 0x49, 0x42, 0x63, 0x42, 0x63, 0x42, 0x69, 0x42, 0x69, 0x42,
+      0x25, 0x24, 0x09, 0x08, 0x61, 0x60, 0x41, 0x40, 0x65, 0x44, 0x69, 0x48, 0x61, 0x40, 0x61, 0x40},
+     {0x26, 0x07, 0x08, 0x2b, 0x60, 0x43, 0x42, 0x63, 0x44, 0x47, 0x4c, 0x6f, 0x44, 0x47, 0x46, 0x67,
+      0x26, 0x07, 0x08, 0x29, 0x60, 0x41, 0x42, 0x63, 0x64, 0x65, 0x6c, 0x6d, 0x64, 0x65, 0x66, 0x67},
+     {0x2f, 0x0e, 0x2f, 0x2e, 0x61, 0x42, 0x45, 0x66, 0x67, 0x46, 0x67, 0x66, 0x65, 0x46, 0x65, 0x66,
+      0x27, 0x06, 0x6b, 0x6a, 0x69, 0x48, 0x49, 0x68, 0x67, 0x46, 0x6f, 0x6e, 0x6d, 0x4c, 0x6d, 0x6c},
+     {0x28, 0x29, 0x60, 0x61, 0x44, 0x65, 0x46, 0x67, 0x6e, 0x6f, 0x6e, 0x6f, 0x4e, 0x6f, 0x4e, 0x6f,
+      0x28, 0x29, 0x60, 0x61, 0x64, 0x65, 0x66, 0x67, 0x6c, 0x6d, 0x6c, 0x6d, 0x6c, 0x6d, 0x6e, 0x6f},
+     {0x21, 0x60, 0x41, 0x42, 0x63, 0x62, 0x67, 0x66, 0x47, 0x46, 0x47, 0x46, 0x67, 0x66, 0x67, 0x66,
+      0x29, 0x48, 0x61, 0x42, 0x65, 0x44, 0x65, 0x46, 0x69, 0x48, 0x61, 0x42, 0x65, 0x44, 0x65, 0x46},
+     {0x2a, 0x2b, 0x64, 0x65, 0x46, 0x61, 0x46, 0x67, 0x66, 0x67, 0x66, 0x67, 0x46, 0x67, 0x46, 0x67,
+      0x2a, 0x0b, 0x64, 0x65, 0x68, 0x61, 0x6e, 0x67, 0x64, 0x45, 0x64, 0x65, 0x6c, 0x65, 0x6e, 0x67},
+     {0x01, 0x40, 0x65, 0x66, 0x67, 0x62, 0x67, 0x66, 0x47, 0x46, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66,
+      0x2b, 0x4a, 0x67, 0x66, 0x6d, 0x4c, 0x6d, 0x6e, 0x6b, 0x4a, 0x67, 0x66, 0x6d, 0x4c, 0x6d, 0x6e},
+     {0x2c, 0x2f, 0x60, 0x63, 0x6c, 0x67, 0x4e, 0x67, 0x6e, 0x6f, 0x6e, 0x6f, 0x4e, 0x6f, 0x4e, 0x6f,
+      0x2c, 0x2d, 0x68, 0x69, 0x64, 0x65, 0x66, 0x67, 0x6c, 0x6d, 0x6c, 0x6d, 0x6c, 0x6d, 0x6e, 0x6f},
+     {0x27, 0x66, 0x43, 0x42, 0x6b, 0x62, 0x6f, 0x66, 0x67, 0x46, 0x67, 0x46, 0x6f, 0x66, 0x6f, 0x66,
+      0x2d, 0x6c, 0x49, 0x4a, 0x65, 0x64, 0x45, 0x46, 0x6d, 0x4c, 0x69, 0x4a, 0x65, 0x44, 0x65, 0x46},
+     {0x2e, 0x2f, 0x68, 0x6b, 0x60, 0x63, 0x46, 0x67, 0x66, 0x67, 0x6e, 0x6f, 0x46, 0x67, 0x46, 0x67,
+      0x2e, 0x0f, 0x48, 0x69, 0x60, 0x61, 0x46, 0x67, 0x64, 0x65, 0x6c, 0x6d, 0x64, 0x65, 0x66, 0x67},
+     {0x2f, 0x4e, 0x6b, 0x6a, 0x63, 0x62, 0x67, 0x66, 0x67, 0x46, 0x67, 0x66, 0x67, 0x66, 0x67, 0x66,
+      0x2f, 0x4e, 0x6b, 0x6a, 0x6d, 0x4c, 0x4d, 0x6e, 0x6f, 0x4e, 0x6f, 0x6e, 0x6d, 0x4c, 0x6d, 0x6e}};
+
+const unsigned char pCompTable[2][64] =
+    {{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x08, 0x09, 0x0a, 0x0b,
+      0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x18, 0x19, 0x1a, 0x1b,
+      0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x18, 0x19, 0x1a, 0x1b,
+      0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x08, 0x09, 0x0a, 0x0b},
+     {0x05, 0x08, 0x07, 0x02, 0x15, 0x08, 0x17, 0x02, 0x01, 0x08, 0x03, 0x02, 0x11, 0x08, 0x13, 0x02,
+      0x19, 0x14, 0x13, 0x16, 0x19, 0x04, 0x13, 0x06, 0x19, 0x10, 0x13, 0x12, 0x19, 0x00, 0x13, 0x02,
+      0x19, 0x14, 0x13, 0x16, 0x19, 0x04, 0x13, 0x06, 0x19, 0x10, 0x13, 0x12, 0x19, 0x00, 0x13, 0x02,
+      0x05, 0x08, 0x07, 0x02, 0x15, 0x08, 0x17, 0x02, 0x01, 0x08, 0x03, 0x02, 0x11, 0x08, 0x13, 0x02}};
+
+const unsigned char qCompTable[2][2][64] =
+    {{{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+       0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f,
+       0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f,
+       0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f},
+      {0x13, 0x02, 0x13, 0x02, 0x15, 0x1c, 0x11, 0x08, 0x19, 0x18, 0x19, 0x18, 0x1d, 0x1c, 0x19, 0x18,
+       0x01, 0x00, 0x05, 0x04, 0x17, 0x16, 0x07, 0x06, 0x31, 0x30, 0x35, 0x34, 0x37, 0x36, 0x37, 0x36,
+       0x01, 0x00, 0x05, 0x04, 0x17, 0x16, 0x07, 0x06, 0x31, 0x30, 0x35, 0x34, 0x37, 0x36, 0x37, 0x36,
+       0x13, 0x02, 0x13, 0x02, 0x15, 0x1c, 0x11, 0x08, 0x19, 0x18, 0x19, 0x18, 0x1d, 0x1c, 0x19, 0x18}},
+     {{0x09, 0x08, 0x07, 0x06, 0x15, 0x04, 0x13, 0x02, 0x01, 0x00, 0x07, 0x06, 0x15, 0x04, 0x13, 0x02,
+       0x19, 0x18, 0x17, 0x16, 0x15, 0x04, 0x13, 0x02, 0x11, 0x10, 0x17, 0x16, 0x15, 0x04, 0x13, 0x02,
+       0x19, 0x18, 0x17, 0x16, 0x15, 0x04, 0x13, 0x02, 0x11, 0x10, 0x17, 0x16, 0x15, 0x04, 0x13, 0x02,
+       0x09, 0x08, 0x07, 0x06, 0x15, 0x04, 0x13, 0x02, 0x01, 0x00, 0x07, 0x06, 0x15, 0x04, 0x13, 0x02},
+      {0x18, 0x19, 0x08, 0x19, 0x16, 0x17, 0x02, 0x13, 0x02, 0x13, 0x02, 0x13, 0x16, 0x17, 0x02, 0x13,
+       0x30, 0x11, 0x26, 0x07, 0x14, 0x15, 0x04, 0x05, 0x20, 0x01, 0x26, 0x07, 0x14, 0x15, 0x04, 0x05,
+       0x30, 0x11, 0x26, 0x07, 0x14, 0x15, 0x04, 0x05, 0x20, 0x01, 0x26, 0x07, 0x14, 0x15, 0x04, 0x05,
+       0x18, 0x19, 0x08, 0x19, 0x16, 0x17, 0x02, 0x13, 0x02, 0x13, 0x02, 0x13, 0x16, 0x17, 0x02, 0x13}}};
 
 bool triggers[NUM_TRIGGERS] = {FALSE};
 bool cycleTriggers[NUM_TRIGGERS] = {FALSE};
@@ -344,6 +558,8 @@ struct lights simulatorLights = {{0}, {FALSE}};
 
 char previousLights[NUM_PWMS] = {0};
 
+int modelCycleCount = 0;
+
 struct lights powerOffLights =
     {{  0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
         0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
@@ -408,7 +624,7 @@ struct lights brightnessTestLights =
     {{  0,  14,  16,  21,  18,  21,  16,  14,  23,  14,  23,  23,  18,  18,  16,  18,
        14,  21,  23,  18,  23,  21,  21,  53,  63,  88,  49,  49,  58,  74,  74,  95,
        81,  53,  40, 101,  36,  69,  36,  58,  36,  95,  29,  40,  36,  33,  29,  36,
-       74,  95,  49,  63,  29,  26,   0,  26,   0,   0,   0,   0,   0,   0,   0,   0,
+       74,  95,  49,  63,  29,  26,  69,  26,  14,  69, 255, 255, 255,  69,  14,  14,
         1,  44, 255,  40, 255, 101, 101,  49, 109,  88, 255, 138,  88, 255,  95,  49,
       138,  58,  44, 109, 101, 138,  74, 109,  88, 138,  88, 138,  81,  58,  81, 109,
        53, 109,  81, 255,  63,  95,  44,  81,  53,  74,  40,  69, 101,  58,  69,  44,
@@ -457,6 +673,46 @@ struct lights ibmTestLights =
         0,   0,   0, 255,   0,   0,   0,   0, 255,   0,   0, 255,   0, 255,   0,   0,
         0,   0, 255,   0, 255, 255, 255,   0,   0, 255, 255,   0,   0,   0, 255, 255,
       255, 255,   0, 255,   0,   0, 255, 255, 255,   0, 255, 255,   0, 255,   0, 255},
+     {FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+      FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+      FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+      FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+      FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+      FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE}};
+
+struct lights lightsM1 =
+    {{  0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0, 255,   0, 255,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0, 255,   0,   0,   0, 255,   0,   0,   0,   0,   0,   0,   0, 255,
+        0, 255,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0},
+     {FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+      FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+      FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+      FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+      FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
+      FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE}};
+
+struct lights lightsM2 =
+    {{  0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 255,
+        0,   0,   0, 255,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0, 255, 255,   0,   0,   0, 255, 255,   0,   0,   0,   0,
+      255,   0,   0,   0, 255, 255,   0,   0,   0, 255,   0, 255,   0,   0,   0, 255,
+        0, 255,   0, 255,   0, 255,   0,   0,   0,   0,   0,   0, 255,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0},
      {FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
       FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
       FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
@@ -523,8 +779,9 @@ const int snakeUpperLights[7][40] =
                     0,                0,                 0,                  0,                0}};
 
 const int snakeLowerLights[19] = 
-    {              0, MAR_CHK_LIGHT, 56, 62, WR_CHK_LIGHT, RD_CHK_LIGHT, 61, 60, EXP_CHK_LIGHT,
-     ARITH_CHK_LIGHT, EXP_CHK_LIGHT, 60, 61, RD_CHK_LIGHT, WR_CHK_LIGHT, 62, 56, MAR_CHK_LIGHT, 0};
+    {              0, MAR_CHK_LIGHT, MBR_E_CHK_LIGHT, MBR_O_CHK_LIGHT,    WR_CHK_LIGHT,  RD_CHK_LIGHT,
+            IO_LIGHT,   OFLOW_LIGHT,   EXP_CHK_LIGHT, ARITH_CHK_LIGHT,   EXP_CHK_LIGHT,   OFLOW_LIGHT,
+            IO_LIGHT,  RD_CHK_LIGHT,    WR_CHK_LIGHT, MBR_O_CHK_LIGHT, MBR_E_CHK_LIGHT, MAR_CHK_LIGHT, 0};
 const int snakeStatusLights[21] = 
     {                   0,      POWER_ON_LIGHT, POWER_READY_LIGHT,     THERMAL_LIGHT, PUNCH_NO_FEED_LIGHT,
      READER_NO_FEED_LIGHT,          SAVE_LIGHT,      INSERT_LIGHT,   AUTOMATIC_LIGHT,        MANUAL_LIGHT,
